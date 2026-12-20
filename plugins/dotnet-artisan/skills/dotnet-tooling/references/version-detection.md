@@ -91,7 +91,7 @@ Map SDK version to approximate TFM:
 - `8.0.xxx` -> net8.0
 - `9.0.xxx` -> net9.0
 - `10.0.xxx` -> net10.0
-- `11.0.xxx-preview.x` -> net11.0
+- `11.0.xxx` -> net11.0
 
 Report: "Inferred TFM from `global.json` SDK version. Verify actual TFM in project file."
 
@@ -123,7 +123,7 @@ Check for explicit `<LangVersion>` in .csproj or `Directory.Build.props`:
 <LangVersion>preview</LangVersion>
 ```
 
-- If `preview` -- report "C# preview features enabled. Unlocks the next C# version available in the installed SDK (e.g., C# 15 preview features with a .NET 11 preview SDK)."
+- If `preview` -- report "C# preview features enabled. Unlocks language features the installed SDK ships in preview beyond the TFM default (e.g., the memory-safety rules with the .NET 11 SDK)."
 - If `latest` -- report the default C# version for the detected TFM
 - If explicit version (e.g., `12.0`) -- report that version, warn if it's below the TFM default
 - If absent -- use the default C# version for the TFM (see reference data below)
@@ -144,13 +144,13 @@ Report: ".NET preview features enabled. Access to preview APIs and types."
 ```
 Report: "Runtime-async enabled. Async/await uses runtime-level execution instead of compiler state machines."
 
-Note: runtime-async requires `<EnablePreviewFeatures>true</EnablePreviewFeatures>` as well.
+> Note: on `net11.0`, runtime-async does not require `<EnablePreviewFeatures>true</EnablePreviewFeatures>`.
 
 ### 5d. Multi-targeting Details
 
 If multi-targeting was detected (Step 2), also note:
 - Which TFMs are LTS vs STS vs Preview
-- Which TFMs are approaching end-of-support
+- Which TFMs are out of support or approaching end-of-support
 - Suggest `references/multi-targeting.md` for polyfill guidance
 
 
@@ -184,7 +184,7 @@ Highest TFM:      net10.0
 C# Version:       14 (default for highest TFM)
 SDK Version:      10.0.100 (from global.json)
 Preview Features: none
-Warnings:         net8.0 reaches end of support Nov 2026
+Warnings:         net8.0 is out of support (ended Nov 10, 2026)
 
 Guidance: Multi-targeting net8.0 and net10.0. Guide on net10.0 patterns.
 For net8.0 compatibility, use PolySharp/Polyfill for language features.
@@ -234,7 +234,7 @@ Version detection results should be cached per-project (per .csproj path). Re-de
 
 ## Version-to-Feature Reference Data
 
-> **Last updated: 2026-02-11**
+> **Last updated: 2026-12-20**
 
 This reference data maps .NET versions to their C# language versions, key features, and support lifecycle. This section is **separate from the detection logic above** -- detection determines which version is in use; this data maps that version to available features.
 
@@ -242,10 +242,10 @@ This reference data maps .NET versions to their C# language versions, key featur
 
 | .NET Version | Status | C# Version | TFM | Support End | Notes |
 |-------------|--------|-------------|-----|-------------|-------|
-| .NET 8 | LTS (active) | C# 12 | net8.0 | Nov 2026 | Approaching end of support |
-| .NET 9 | STS | C# 13 | net9.0 | May 2026 | Approaching end of support |
-| .NET 10 | LTS (current) | C# 14 | net10.0 | Nov 2028 | Recommended for new projects |
-| .NET 11 | Preview 1 | C# 15 (preview) | net11.0 | TBD (expected STS end: ~May 2028 if Nov 2026 GA) | Preview only -- not for production |
+| .NET 8 | LTS (out of support) | C# 12 | net8.0 | Nov 10, 2026 | Upgrade to .NET 10 or .NET 11 |
+| .NET 9 | STS (out of support) | C# 13 | net9.0 | Nov 10, 2026 | Upgrade to .NET 10 or .NET 11 |
+| .NET 10 | LTS (active) | C# 14 | net10.0 | Nov 14, 2028 | Recommended LTS for new projects |
+| .NET 11 | STS (current) | C# 15 | net11.0 | Nov 14, 2028 | Latest release; same end of support as .NET 10 |
 
 ### C# Version Feature Highlights
 
@@ -274,30 +274,33 @@ This reference data maps .NET versions to their C# language versions, key featur
 - First-class `Span<T>` in more contexts
 - `allows ref struct` anti-constraint for generics
 
-**C# 15 preview (net11.0)**
+**C# 15 (net11.0)**
+- Union types (`public union Pet(Cat, Dog, Bird);`) with exhaustive pattern matching
+- Closed hierarchies (`closed` modifier) with exhaustive pattern matching
 - Collection expression arguments (`with()` syntax for capacity/comparers):
   ```csharp
   List<int> nums = [with(capacity: 32), 0, ..evens, ..odds];
   HashSet<string> names = [with(comparer: StringComparer.OrdinalIgnoreCase), "Alice"];
   ```
-- Additional features expected as .NET 11 progresses through preview
+- Extension indexers in `extension` blocks
+- Labeled `break` and `continue`
+- Memory-safety rules (preview only; require `<LangVersion>preview</LangVersion>`)
 
-### .NET 11 Preview 1 Notable Features
+### .NET 11 Notable Features
 
-These features are available when `net11.0` TFM is detected with preview features enabled:
+These features are available when the `net11.0` TFM is detected. None require `EnablePreviewFeatures`:
 
-- **Runtime-async**: Async/await at runtime level (requires `<EnablePreviewFeatures>true</EnablePreviewFeatures>` + `<Features>$(Features);runtime-async=on</Features>`)
-- **Zstandard compression**: `System.IO.Compression.Zstandard` (2-7x faster than Brotli/Deflate)
-- **BFloat16**: `System.Numerics.BFloat16` for AI/ML workloads
-- **Happy Eyeballs**: `ConnectAlgorithm.Parallel` for dual-stack networking
-- **CoreCLR for Android**: Default runtime for MAUI Android Release builds
+- **Runtime-async**: Async/await at runtime level (opt in with `<Features>$(Features);runtime-async=on</Features>`)
+- **Zstandard compression**: `ZstandardStream` in `System.IO.Compression`
+- **BFloat16**: `System.Numerics.BFloat16` for AI/ML workloads, with `BitConverter` and `System.Text.Json` support
+- **CoreCLR on mobile**: CoreCLR replaces Mono for Android, iOS, tvOS, and Mac Catalyst in Debug and Release builds. `UseMonoRuntime=true` fails with `NETSDK1242`; projects that need Mono must stay on net10.0
 - **XAML source generation**: Default in MAUI (replaces XAMLC)
 - **EF Core**: Complex types + JSON columns with TPT/TPC inheritance
-- **CoreCLR on WASM**: Experimental alternative to Mono for Blazor WASM
 
 ### Support Lifecycle Guidance
 
 When reporting version information, include lifecycle context:
+- **Out of support** (net9.0, net8.0, and earlier): Warn that the TFM no longer receives security patches and suggest `references/version-upgrade.md`
 - **End-of-support approaching** (within 6 months): Warn and suggest `references/version-upgrade.md`
 - **Preview/RC**: Warn "not for production use" unless user explicitly opted in
 - **STS reaching end**: Note shorter support window compared to LTS
