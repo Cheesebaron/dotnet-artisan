@@ -376,7 +376,7 @@ In .NET 11, CoreCLR is the runtime for .NET MAUI apps on Android, iOS, Mac Catal
 **Migrating from .NET 10:**
 
 - Remove `UseMonoRuntime` from settings that apply to net11.0 targets, including `Directory.Build.props`. Setting it to `true` fails the build with `NETSDK1242`.
-- Remove Mono-only properties: `UseInterpreter` and `MtouchInterpreter` (iOS, Mac Catalyst); `RunAOTCompilation`, `EnableLLVM`, and `AndroidEnableProfiledAot` (Android).
+- Remove Mono-only properties from settings that apply to net11.0 targets: `UseInterpreter` and `MtouchInterpreter` (iOS, Mac Catalyst); `RunAOTCompilation`, `EnableLLVM`, and `AndroidEnableProfiledAot` (Android).
 - Update tools or scripts that look for Mono package files (such as `libmonosgen-2.0`) or Mono names in stack traces, symbols, and diagnostic events.
 - Don't depend on static field initializer timing. CoreCLR can run initializers later than Mono for classes without an explicit static constructor; add one if initialization order matters.
 
