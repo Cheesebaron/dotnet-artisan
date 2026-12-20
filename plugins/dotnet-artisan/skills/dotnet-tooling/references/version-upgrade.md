@@ -9,19 +9,19 @@ Select the appropriate upgrade lane based on project requirements and ecosystem 
 | Lane | Path | Use Case | Risk Level |
 |------|------|----------|------------|
 | **Production (default)** | net8.0 -> net10.0 | LTS-to-LTS, recommended for most apps | Low -- both endpoints are LTS with long support windows |
-| **Staged production** | net8.0 -> net9.0 -> net10.0 | When ecosystem dependencies require incremental migration | Medium -- intermediate STS version has shorter support |
-| **Experimental** | net10.0 -> net11.0 (preview) | Non-production exploration of upcoming features | High -- preview APIs may change or be removed |
+| **Staged production** | net8.0 -> net9.0 -> net10.0 | When ecosystem dependencies require incremental migration | Medium -- .NET 9 is out of support; use it only as an intermediate step |
+| **.NET 11 (STS)** | net10.0 -> net11.0 | Adopt C# 15, CoreCLR on mobile, and other .NET 11 features | Medium -- STS, but support ends Nov 14, 2028, the same day as .NET 10 |
 
 ### Lane Selection Decision Flow
 
 1. Are all your NuGet dependencies available on the target LTS? **Yes** -> Production lane (direct LTS-to-LTS).
 2. Do any dependencies require an intermediate version? **Yes** -> Staged production lane.
-3. Are you exploring preview features for R&D or proof-of-concept? **Yes** -> Experimental lane.
+3. Do you need C# 15 or other .NET 11 features? **Yes** -> .NET 11 lane (from net10.0).
 
 
 ## Production Lane: LTS-to-LTS (net8.0 -> net10.0)
 
-The recommended default upgrade path. Both .NET 8 and .NET 10 are Long-Term Support releases, providing a stable migration with well-documented breaking changes.
+The recommended default upgrade path. Both .NET 8 and .NET 10 are Long-Term Support releases, providing a stable migration with well-documented breaking changes. .NET 8 reached end of support on November 10, 2026, so prioritize this upgrade.
 
 ### Upgrade Checklist
 
@@ -171,10 +171,10 @@ Use the staged lane when direct LTS-to-LTS migration is blocked by ecosystem con
 
 .NET 9 is a Standard Term Support (STS) release:
 - **GA:** November 2024
-- **End of support:** May 2026 (18 months from GA)
+- **End of support:** November 10, 2026 (STS releases get 24 months)
 - **C# version:** C# 13
 
-Because .NET 9 is approaching end of support, do not stop at net9.0. Plan the second hop (net9.0 -> net10.0) before starting the first.
+.NET 9 is already out of support. Use net9.0 only as a short-lived intermediate build target, not a release target, and plan the second hop (net9.0 -> net10.0) before starting the first.
 
 ### Staged Upgrade Checklist
 
@@ -186,7 +186,7 @@ Because .NET 9 is approaching end of support, do not stop at net9.0. Plan the se
 4. Review [.NET 9 breaking changes](https://learn.microsoft.com/en-us/dotnet/core/compatibility/9.0)
 5. Replace deprecated APIs flagged by `SYSLIB` diagnostics and `CS0618` warnings (e.g., `BinaryFormatter` -> `System.Text.Json`)
 6. Run `dotnet test --configuration Release` to validate
-7. Deploy to staging environment, validate in production with monitoring
+7. Validate in a staging environment; do not ship net9.0 to production
 
 **Hop 2: net9.0 -> net10.0**
 
@@ -198,89 +198,72 @@ Because .NET 9 is approaching end of support, do not stop at net9.0. Plan the se
 6. Run `dotnet test --configuration Release` to validate
 7. Deploy to staging, remove any net9.0-specific workarounds
 
-**Timeline guidance:** Complete both hops within the .NET 9 support window (before May 2026). Running production workloads on an unsupported STS release exposes you to unpatched security vulnerabilities.
+**Timeline guidance:** .NET 9 left support on November 10, 2026. Complete both hops before your next production release. Running production workloads on an unsupported release exposes you to unpatched security vulnerabilities.
 
 
-## Experimental Lane: net10.0 -> net11.0 (Preview)
+## .NET 11 Lane: net10.0 -> net11.0 (STS)
 
-For non-production exploration of upcoming features. .NET 11 is currently in preview and its APIs may change or be removed before GA.
+.NET 11 is a Standard Term Support release (GA November 10, 2026). STS releases get 24 months of support, so .NET 11 support ends November 14, 2028, the same day as .NET 10 LTS. Moving from net10.0 to net11.0 does not shorten your support window.
 
-### Guardrails
+### Upgrade Checklist
 
-- **Non-production only.** Do not deploy preview-targeted code to production environments.
-- **Separate branch or project.** Isolate experimental work from production codebases.
-- **Pin the preview SDK.** Use `global.json` to lock the specific preview SDK version to avoid silent behavior changes between previews.
-- **Expect breaking changes between previews.** APIs marked `[RequiresPreviewFeatures]` can change shape between preview releases.
-
-### Enabling Preview Features
-
-**Step 1: Install the preview SDK**
-
-```bash
-# Verify installed SDKs
-dotnet --list-sdks
-
-# Example: 11.0.100-preview.1.xxxxx should appear
-```
-
-**Step 2: Pin to preview SDK in global.json**
+**Step 1: Install the .NET 11 SDK and update global.json**
 
 ```json
 {
   "sdk": {
-    "version": "11.0.100-preview.1.25120.13",
-    "rollForward": "disable"
+    "version": "11.0.100",
+    "rollForward": "latestFeature"
   }
 }
 ```
 
-Use `"rollForward": "disable"` to prevent automatic SDK version advancement between previews.
-
-**Step 3: Set TFM and enable preview features**
+**Step 2: Update the TFM**
 
 ```xml
 <PropertyGroup>
   <TargetFramework>net11.0</TargetFramework>
-  <LangVersion>preview</LangVersion>
-  <EnablePreviewFeatures>true</EnablePreviewFeatures>
 </PropertyGroup>
 ```
 
-**Step 4: Enable runtime-async (optional)**
+C# 15 is the default for `net11.0`. Do not add `<LangVersion>preview</LangVersion>` or `<EnablePreviewFeatures>true</EnablePreviewFeatures>`. Only the C# 15 memory-safety rules and APIs marked `[RequiresPreviewFeatures]` need them.
+
+**Step 3: Enable runtime-async (optional)**
 
 Runtime-async moves async/await from compiler-generated state machines to runtime-level execution, reducing allocations and improving performance for async-heavy workloads:
 
 ```xml
 <PropertyGroup>
-  <TargetFramework>net11.0</TargetFramework>
-  <LangVersion>preview</LangVersion>
-  <EnablePreviewFeatures>true</EnablePreviewFeatures>
   <Features>$(Features);runtime-async=on</Features>
 </PropertyGroup>
 ```
 
-Runtime-async requires both `EnablePreviewFeatures` and the `Features` flag. It is experimental and may change significantly before GA.
+**Step 4: Remove Mono settings from mobile projects**
 
-### Experimental Upgrade Checklist
+Android, iOS, tvOS, and Mac Catalyst projects now run on CoreCLR, and `UseMonoRuntime=true` fails with `NETSDK1242`. Remove `UseMonoRuntime` and Mono-only properties (`UseInterpreter`, `MtouchInterpreter`, `RunAOTCompilation`, `EnableLLVM`, `AndroidEnableProfiledAot`) from settings that apply to net11.0 targets, including `Directory.Build.props`. Keep projects that require Mono on net10.0. See [CoreCLR replaces Mono runtime for .NET mobile apps](https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobile-runtime-replacement).
 
-1. Install the .NET 11 preview SDK and pin it in `global.json` with `"rollForward": "disable"`
-2. Update TFM to `net11.0` and set `<LangVersion>preview</LangVersion>` + `<EnablePreviewFeatures>true</EnablePreviewFeatures>`
-3. Run `dotnet outdated` to check package compatibility with the preview TFM
-4. Build and review warnings -- preview SDKs may flag new `SYSLIB` diagnostics or `CA2252` (preview feature usage)
-5. Replace any deprecated APIs surfaced by the new analyzer version
-6. Run `dotnet test` to validate -- expect some third-party packages to lack preview TFM support
-7. Document findings for future production upgrade planning
+**Step 5: Update packages and review breaking changes**
 
-### What to Explore in .NET 11 Preview
+1. Update `Microsoft.Extensions.*`, ASP.NET Core, and EF Core packages to `11.*`. EF Core 11 requires .NET 11.
+2. Review the [.NET 11 breaking changes](https://learn.microsoft.com/en-us/dotnet/core/compatibility/11).
+3. Check deployment hardware: x86/x64 now requires `x86-64-v2`, and Windows Arm64 requires LSE.
+
+**Step 6: Build and test**
+
+```bash
+dotnet build --warnaserror
+dotnet test --configuration Release
+```
+
+### Notable .NET 11 Features
 
 | Feature | Area | Notes |
 |---------|------|-------|
-| Runtime-async | Performance | Async/await at runtime level; requires opt-in |
-| Zstandard compression | I/O | `System.IO.Compression.Zstandard`; 2-7x faster than Brotli |
+| Runtime-async | Performance | Async/await at runtime level; opt in with the `Features` flag |
+| C# 15 | Language | Unions, `closed` hierarchies, collection expression arguments (`with(...)`), extension indexers |
+| Zstandard compression | I/O | `ZstandardStream` in `System.IO.Compression` |
 | BFloat16 | Numerics | `System.Numerics.BFloat16` for AI/ML workloads |
-| Happy Eyeballs | Networking | `ConnectAlgorithm.Parallel` for dual-stack IPv4/IPv6 |
-| C# 15 preview features | Language | Collection expression arguments (`with()` syntax) |
-| CoreCLR on WASM | Runtime | Experimental alternative to Mono for Blazor WASM |
+| CoreCLR on mobile | Runtime | Replaces Mono on Android, iOS, tvOS, and Mac Catalyst |
 
 
 ## Breaking Change Detection
@@ -406,9 +389,9 @@ Pinned versions are recommended for deterministic CI; floating versions are usef
 
 1. **Do not skip .NET 9 without validating ecosystem compatibility.** While LTS-to-LTS (net8.0 -> net10.0) is the recommended default, some third-party packages may only support net9.0 as an intermediate step. Check package compatibility before selecting a lane.
 
-2. **Do not run production workloads on preview SDKs.** .NET 11 preview APIs are unstable and will change between preview releases. Isolate experimental work in separate branches or projects with pinned preview SDK versions.
+2. **Do not run production workloads on preview SDKs.** Preview APIs are unstable and change between preview releases. Isolate experimental work in separate branches or projects with pinned preview SDK versions.
 
-3. **Do not assume .NET 9 STS has 12-month support.** STS lifecycle is 18 months from GA. .NET 9 GA was November 2024, so end-of-support is May 2026. Always calculate from actual GA date, not release year.
+3. **Do not assume STS releases have 18-month support.** STS releases now get 24 months. .NET 9 (GA November 2024) and .NET 8 both reached end of support on November 10, 2026, and .NET 11 support ends November 14, 2028, the same day as .NET 10. Check the [official support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) rather than calculating from the release year.
 
 4. **Ensure ASP.NET shared framework package major versions match the TFM.** Packages like `Microsoft.AspNetCore.Mvc.Testing` must have their major version aligned with the project TFM (e.g., `10.x` for `net10.0`). Pin exact versions for deterministic CI or float with wildcards (e.g., `10.*`) during exploratory upgrades.
 
