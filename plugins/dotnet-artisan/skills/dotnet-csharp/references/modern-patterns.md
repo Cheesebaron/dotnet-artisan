@@ -9,7 +9,7 @@ Modern C# language feature guidance adapted to the project's target framework. A
 | net8.0 | 12 | Primary constructors, collection expressions, alias any type |
 | net9.0 | 13 | `params` collections, `Lock` type, partial properties |
 | net10.0 | 14 | `field` keyword, extension blocks, `nameof` unbound generics |
-| net11.0 | 15 (preview) | Collection expression `with()` arguments |
+| net11.0 | 15 | Union types, `closed` hierarchies, collection expression `with(...)` arguments, extension indexers |
 
 ---
 
@@ -113,9 +113,9 @@ int[] combined = [..first, ..second, 99];
 List<int> empty = [];
 ```
 
-### Collection Expression with Arguments (C# 15 preview, net11.0+)
+### Collection Expression with Arguments (C# 15, net11.0+)
 
-Specify capacity, comparers, or other constructor arguments:
+Specify capacity, comparers, or other constructor arguments with a leading `with(...)` element:
 
 ```csharp
 // Capacity hint
@@ -123,13 +123,7 @@ List<int> nums = [with(capacity: 1000), ..Generate()];
 
 // Custom comparer
 HashSet<string> set = [with(comparer: StringComparer.OrdinalIgnoreCase), "Alice", "bob"];
-
-// Dictionary with comparer
-Dictionary<string, int> map = [with(comparer: StringComparer.OrdinalIgnoreCase),
-    new("key1", 1), new("key2", 2)];
 ```
-
-> **net11.0+ only.** Requires `<LangVersion>preview</LangVersion>`. Do not use on earlier TFMs.
 
 ---
 
