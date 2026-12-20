@@ -1,15 +1,15 @@
 # .NET Releases
 
-Quick reference for .NET and C# versions beyond the model's training data. Always check the project's TFM to determine which features are available.
+Check the project's target framework (TFM) for API availability and its default C# version. Respect any explicit `LangVersion` setting. CLI features depend on the selected SDK, not just the TFM.
 
 ## Version Matrix
 
-| TFM | C# | Support | Status |
+| TFM | Default C# | [Support ends](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) | Status |
 |-----|-----|---------|--------|
-| net8.0 | 12 | LTS (Nov 2026) | Stable |
-| net9.0 | 13 | STS (May 2026) | Stable |
-| net10.0 | 14 | LTS (Nov 2028) | Stable (Nov 2025) |
-| net11.0 | 15 | STS | Preview 1 |
+| net8.0 | 12 | LTS (Nov 10, 2026) | Out of support |
+| net9.0 | 13 | STS (Nov 10, 2026) | Out of support |
+| net10.0 | 14 | LTS (Nov 14, 2028) | Stable (Nov 11, 2025) |
+| net11.0 | 15 | STS (Nov 14, 2028) | Stable (Nov 10, 2026) |
 
 ## C# 14 Features (net10.0)
 
@@ -61,62 +61,89 @@ customer?.Score += 10;                // Compound assignment works too
 
 `Span<T>` overloads now applicable in more scenarios. `Enumerable.Reverse` on arrays may resolve to `MemoryExtensions.Reverse` (in-place) when targeting pre-net10.0 with C# 14. Use `ReadOnlySpan<T>` over `Span<T>` for overload safety.
 
-## C# 15 Features (net11.0 preview)
+## C# 15 Features (net11.0)
+
+[C# 15](https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15) is the default for `net11.0` projects using the .NET 11 SDK. No language version override is needed for the released features below.
 
 ### Union types (`union` declarations)
 
-Type-safe unions with exhaustive pattern matching. A `union` declares a struct that holds one value from a closed set of case types. The compiler generates implicit conversions from each case type and verifies switch exhaustiveness.
+Use a [union](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union) to group existing types without a common base class. Each case converts implicitly to the union. Switch on the union itself, not its `Value` property, so the compiler can check that you handled every case.
 
 ```csharp
-// Declare a union of existing types
-public union Pet(Cat, Dog, Bird);
+// Unrelated types: no shared base class or interface, and different members
+public record Dog(string Name) { public string Bark() => "Woof!"; }
+public record Cat(string Name) { public string Meow() => "Meow!"; }
+public record Bird(string Name) { public string Chirp() => "Tweet!"; }
 
-// Implicit conversion from case types
+public union Pet(Cat, Dog, Bird);
+```
+
+```csharp
+// Implicit conversion from a case type
 Pet pet = new Dog("Rex");
 
-// Exhaustive switch — no default/discard needed
+// Exhaustive: each arm gets the concrete type and its own API; no `_` arm needed
 string sound = pet switch
 {
-    Dog d => d.Bark(),
-    Cat c => c.Meow(),
-    Bird b => b.Chirp(),
+    Dog dog => dog.Bark(),
+    Cat cat => cat.Meow(),
+    Bird bird => bird.Chirp(),
 };
 ```
 
-Union declarations lower to a `[Union]` struct with a single `object? Value` property. Value types among the case types are boxed when stored. Types that implement the optional non-boxing access pattern (`TryGetValue`/`HasValue`) allow the compiler to avoid boxing during pattern matching.
+- **Null handling**: `default(Pet)` has null contents even though all three case types are non-nullable. Add a `null` arm when default or nullable values can reach the switch. Unlike `_`, it preserves warnings for new cases.
+- **Storage**: The generated `[Union]` struct implements `IUnion` and stores an `object? Value`, boxing value-type cases. A custom `[Union]` class or struct can use different storage and implement `HasValue`/`TryGetValue` for non-boxing access.
+- **Members**: A `union` body can include methods and computed properties, but not instance fields, auto-properties, or field-like events. The compiler generates the public single-argument constructors. Additional constructors must delegate to a generated one via `this(...)`.
+
+### Closed hierarchies (`closed`)
+
+Use a `closed` class or record when you own the hierarchy and want shared behavior. The base is implicitly abstract. Only types in the same assembly can derive from it directly, so the compiler can check switches against all direct descendants.
 
 ```csharp
-// Union with methods — body members are preserved
-public union OneOrMore<T>(T, IEnumerable<T>)
+public closed record Payment
 {
-    public IEnumerable<T> AsEnumerable() => Value switch
+    public string Description => this switch
     {
-        IEnumerable<T> list => list,
-        T value => [value],
+        Cash => "Cash",
+        Card card => $"Card ending in {card.LastFour}",
     };
 }
+
+public sealed record Cash : Payment;
+public sealed record Card(string LastFour) : Payment;
 ```
 
-Key behaviors:
+The restriction isn't transitive. Mark intermediate types `closed` to extend exhaustiveness checking, or `sealed` to prevent further derivation.
 
-- **Union conversions**: Implicit conversion from each case type to the union type (`Pet pet = dog;`)
-- **Union matching**: Patterns unwrap the union's `Value` automatically (`pet is Dog d` checks `pet.Value`)
-- **Union exhaustiveness**: Switch expressions are exhaustive when all case types are handled — no fallback required
-- **Nullability tracking**: Null state of `Value` flows from creation through pattern matching
-- **Hand-coded unions**: Any class/struct with `[Union]` attribute that follows the union pattern gets union behaviors. The pattern requires: single-parameter public constructors (or static `Create` factory methods on a union member provider), each contributing one case type, plus a `Value` property of type `object?` (or `object`). Useful for custom storage strategies or adapting existing types.
+### Collection expression arguments (`with(...)`)
 
-Restrictions on union declarations: no instance fields, auto-properties, or field-like events. Explicitly declared constructors must delegate to a generated union constructor via `this(...)`.
-
-### Collection expression arguments (`with()`)
-
-Pass constructor arguments (capacity, comparers) inside collection expressions.
+Place `with(...)` first to pass arguments to the collection's constructor or factory method.
 
 ```csharp
 List<string> names = [with(capacity: 100), "Alice", "Bob"];
 HashSet<string> set = [with(StringComparer.OrdinalIgnoreCase), "Hello", "HELLO"];
 ```
 
-Early preview — feature set will expand before November 2026 release.
+### Extension indexers
+
+Declare an indexer in an `extension` block with a named receiver. Here `items[index]` may enumerate the sequence, just like `ElementAt`.
+
+```csharp
+public static class SequenceExtensions
+{
+    extension<T>(IEnumerable<T> items)
+    {
+        public T this[int index] => items.ElementAt(index);
+    }
+}
+```
+
+### Other C# 15 features
+
+- **Labeled `break` and `continue`**: Label an enclosing loop with `outer:` and use `break outer;` to exit it or `continue outer;` to start its next iteration. A labeled `break` can also target an enclosing `switch` statement.
+- **Static interface members**: Non-virtual static helpers now work on older runtimes without default interface implementation support. `static abstract`, `static virtual`, and default instance implementations still require runtime support.
+
+**Preview only**: The [memory safety changes](https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15#memory-safety) are not part of the C# 15 defaults. New syntax and pointer relaxations require `LangVersion=preview`; the updated caller obligations also require the `updated-memory-safety-rules` compiler feature.
 
 ## .NET 10 Runtime and Library Highlights
 
@@ -135,18 +162,31 @@ Early preview — feature set will expand before November 2026 release.
 - **MAUI 10**: MediaPicker multi-file selection, WebView request interception, Android API 35/36 support
 - **SDK**: `dotnet test` with Microsoft.Testing.Platform, `--cli-schema` introspection, native tab-completion scripts
 
-## .NET 11 Preview Highlights
+## .NET 11 Runtime and Library Highlights
 
-- Updated minimum hardware requirements for x86/x64 and Arm64
-- New string/char APIs (Rune-based operations), BFloat16 in BitConverter
-- Improved Base64 APIs, new ZIP archive entry methods
-- ASP.NET Core 11 preview features (see release notes)
+Highlights from [What's new in .NET 11](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/overview):
+
+- **[Mobile runtime](https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobile-runtime-replacement)**: CoreCLR replaces Mono as the default runtime for Android, iOS, tvOS, and Mac Catalyst in both Debug and Release builds. Mono is no longer supported on these targets. Remove `UseMonoRuntime=true` from .NET 11 builds to avoid `NETSDK1242`.
+- **Runtime Async**: The runtime can manage async suspension and resumption for cleaner stack traces and lower overhead. The runtime libraries use it; `net11.0` apps can opt in with `<Features>runtime-async=on</Features>`.
+- **JIT and Native AOT**: More bounds checks and redundant branches are eliminated. Native AOT uses a shared helper for faster interface dispatch.
+- **Hardware**: The x86/x64 minimum rises to `x86-64-v2`. Windows Arm64 requires LSE; Linux and Apple Arm64 minimums are unchanged.
+- **LINQ**: `FullJoin` and tuple-returning `Join` and `GroupJoin` overloads are available on `Enumerable`, `Queryable`, and `AsyncEnumerable`.
+- **JSON and compression**: `System.Text.Json` supports C# and F# unions and JSON Lines output. `System.IO.Compression` adds Zstandard and validates CRC32 when reading ZIP entries.
+- **Validation**: Use `AsyncValidationAttribute`, `IAsyncValidatableObject`, and `Validator.ValidateObjectAsync` for asynchronous data annotation validation.
+
+## .NET 11 SDK and Framework Highlights
+
+- **[CLI and build](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/sdk)**: The Native AOT CLI and MSBuild server are enabled by default. Create solution filters with `dotnet new slnf` and edit them with `dotnet sln`. Use `dotnet run -e NAME=VALUE` to set an environment variable for one run.
+- **File-based apps**: Use `#:include` to split an app across source files. `dotnet format` now supports file-based apps.
+- **Testing**: `dotnet test` adds device selection for mobile projects and live reporting of in-flight tests. The xUnit v3 template defaults to Microsoft.Testing.Platform.
+- **[ASP.NET Core 11](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11?view=aspnetcore-11.0)**: Blazor's `DisplayName` component reads model metadata for labels and table headers. `BasePath` renders the app's base path.
+- **[EF Core 11](https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/whatsnew)**: Complex types and JSON columns now work with table-per-type and table-per-concrete-type inheritance. EF Core 11 requires .NET 11.
 
 ## What This Means for Code Generation
 
 When generating code for a detected TFM:
 
-- **net10.0+**: Prefer `field` keyword over explicit backing fields. Use extension blocks for new extension members. Use null-conditional assignment. Use `ReadOnlySpan<T>` implicit conversions where applicable.
+- **net11.0**: Use C# 15 by default. Choose `union` for existing alternatives and `closed` for a shared base you control. Use `with(...)` for collection construction arguments. Do not enable preview features automatically.
+- **net10.0**: Prefer `field` keyword over explicit backing fields. Use extension blocks for new extension members. Use null-conditional assignment. Use `ReadOnlySpan<T>` implicit conversions where applicable. Do not use C# 15 features.
 - **net9.0**: Use C# 13 features (params collections, `Lock` type, partial properties). Do not use C# 14 features.
 - **net8.0**: Use C# 12 features (primary constructors, collection expressions). Do not use C# 13+ features.
-- **Preview (net11.0)**: Use `union` declarations for closed type sets, `with()` in collection expressions. Flag as preview.
