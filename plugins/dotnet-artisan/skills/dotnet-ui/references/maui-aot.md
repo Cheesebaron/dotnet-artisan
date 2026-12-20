@@ -172,13 +172,9 @@ When a specific library is not AOT-compatible, you can preserve it from trimming
 <PropertyGroup>
   <MauiXamlInflator>XamlC</MauiXamlInflator>
 </PropertyGroup>
-
-<!-- Revert to Mono runtime on Android (not related to iOS AOT,
-     but relevant for the overall MAUI AOT story) -->
-<PropertyGroup>
-  <UseMonoRuntime>true</UseMonoRuntime>
-</PropertyGroup>
 ```
+
+The CoreCLR runtime has no opt-out. Mono isn't supported on .NET 11 Android, iOS, tvOS, or Mac Catalyst, and `UseMonoRuntime=true` fails the build with `NETSDK1242`. Apps that require Mono must stay on net10.0.
 
 
 ## Trimming Interplay

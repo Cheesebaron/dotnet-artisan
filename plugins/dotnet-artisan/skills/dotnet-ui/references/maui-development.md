@@ -369,21 +369,18 @@ For the full framework decision tree, see `references/ui-chooser.md`.
 
 **When to revert:** Revert to XamlC if you encounter source gen issues with custom markup extensions, third-party controls that rely on runtime XAML loading, or legacy `LoadFromXaml` usage.
 
-### CoreCLR for Android (Default in .NET 11 Preview 1)
+### CoreCLR Replaces Mono (.NET 11)
 
-.NET 11 Preview 1 replaces Mono with CoreCLR as the default runtime for Android Release builds. CoreCLR provides better performance, improved diagnostics, and alignment with the server/desktop runtime.
+In .NET 11, CoreCLR is the runtime for .NET MAUI apps on Android, iOS, Mac Catalyst, and Windows, in both Debug and Release builds. Mono isn't supported for .NET 11 Android, iOS, tvOS, or Mac Catalyst projects, and there is no opt-out. CoreCLR provides better performance, improved diagnostics, and alignment with the server/desktop runtime.
 
-```xml
-<!-- .NET 11: CoreCLR is the default for Android Release builds -->
-<!-- To opt out and continue using Mono: -->
-<PropertyGroup>
-  <UseMonoRuntime>true</UseMonoRuntime>
-</PropertyGroup>
-```
+**Migrating from .NET 10:**
 
-**What changes:** Release builds use CoreCLR (same runtime as ASP.NET Core and desktop apps) instead of Mono. Debug builds continue to use Mono for Hot Reload support.
+- Remove `UseMonoRuntime` from settings that apply to net11.0 targets, including `Directory.Build.props`. Setting it to `true` fails the build with `NETSDK1242`.
+- Remove Mono-only properties: `UseInterpreter` and `MtouchInterpreter` (iOS, Mac Catalyst); `RunAOTCompilation`, `EnableLLVM`, and `AndroidEnableProfiledAot` (Android).
+- Update tools or scripts that look for Mono package files (such as `libmonosgen-2.0`) or Mono names in stack traces, symbols, and diagnostic events.
+- Don't depend on static field initializer timing. CoreCLR can run initializers later than Mono for classes without an explicit static constructor; add one if initialization order matters.
 
-**When to opt out:** Opt out if you depend on Mono-specific behavior, encounter compatibility issues with CoreCLR on older Android devices (API < 26), or use libraries that specifically target Mono internals.
+**If you depend on Mono:** Keep the app on net10.0. See [CoreCLR replaces Mono runtime for .NET mobile apps](https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobile-runtime-replacement).
 
 ### `dotnet run` Device Selection
 
