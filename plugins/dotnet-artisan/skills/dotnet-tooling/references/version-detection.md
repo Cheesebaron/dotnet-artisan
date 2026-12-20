@@ -123,7 +123,7 @@ Check for explicit `<LangVersion>` in .csproj or `Directory.Build.props`:
 <LangVersion>preview</LangVersion>
 ```
 
-- If `preview` -- report "C# preview features enabled. Unlocks language features the installed SDK ships in preview beyond the TFM default (e.g., the memory-safety rules with the .NET 11 SDK)."
+- If `preview` -- report "C# preview features enabled. Unlocks language features the installed SDK ships in preview beyond the TFM default (e.g., the memory-safety syntax and pointer relaxations with the .NET 11 SDK)."
 - If `latest` -- report the default C# version for the detected TFM
 - If explicit version (e.g., `12.0`) -- report that version, warn if it's below the TFM default
 - If absent -- use the default C# version for the TFM (see reference data below)
@@ -284,7 +284,7 @@ This reference data maps .NET versions to their C# language versions, key featur
   ```
 - Extension indexers in `extension` blocks
 - Labeled `break` and `continue`
-- Memory-safety rules (preview only; require `<LangVersion>preview</LangVersion>`)
+- Memory-safety rules (preview only): `<LangVersion>preview</LangVersion>` enables the new syntax and pointer relaxations, but not the updated caller obligations. Those also require `<Features>$(Features);updated-memory-safety-rules</Features>`
 
 ### .NET 11 Notable Features
 

@@ -14,9 +14,9 @@ Select the appropriate upgrade lane based on project requirements and ecosystem 
 
 ### Lane Selection Decision Flow
 
-1. Are all your NuGet dependencies available on the target LTS? **Yes** -> Production lane (direct LTS-to-LTS).
-2. Do any dependencies require an intermediate version? **Yes** -> Staged production lane.
-3. Do you need C# 15 or other .NET 11 features? **Yes** -> .NET 11 lane (from net10.0).
+1. Do you need C# 15 or other .NET 11 features? **Yes** -> .NET 11 lane. Projects still on net8.0 or net9.0 reach net10.0 first through step 2 or 3.
+2. Are all your NuGet dependencies available on the target LTS? **Yes** -> Production lane (direct LTS-to-LTS).
+3. Do any dependencies require an intermediate version? **Yes** -> Staged production lane.
 
 
 ## Production Lane: LTS-to-LTS (net8.0 -> net10.0)
@@ -198,7 +198,7 @@ Use the staged lane when direct LTS-to-LTS migration is blocked by ecosystem con
 6. Run `dotnet test --configuration Release` to validate
 7. Deploy to staging, remove any net9.0-specific workarounds
 
-**Timeline guidance:** .NET 9 left support on November 10, 2026. Complete both hops before your next production release. Running production workloads on an unsupported release exposes you to unpatched security vulnerabilities.
+**Timeline guidance:** .NET 9 left support on November 10, 2026. Complete both hops before your next production release. If a dependency still blocks net10.0, replace it or wait for a compatible version before releasing. Until then, production stays on an unsupported runtime, which exposes you to unpatched security vulnerabilities.
 
 
 ## .NET 11 Lane: net10.0 -> net11.0 (STS)
@@ -226,7 +226,7 @@ Use the staged lane when direct LTS-to-LTS migration is blocked by ecosystem con
 </PropertyGroup>
 ```
 
-C# 15 is the default for `net11.0`. Do not add `<LangVersion>preview</LangVersion>` or `<EnablePreviewFeatures>true</EnablePreviewFeatures>`. Only the C# 15 memory-safety rules and APIs marked `[RequiresPreviewFeatures]` need them.
+C# 15 is the default for `net11.0`. Do not add `<LangVersion>preview</LangVersion>` or `<EnablePreviewFeatures>true</EnablePreviewFeatures>`. Only the C# 15 memory-safety preview needs `LangVersion=preview` (plus the `updated-memory-safety-rules` feature for its caller obligations), and only APIs marked `[RequiresPreviewFeatures]` need `EnablePreviewFeatures`.
 
 **Step 3: Enable runtime-async (optional)**
 
